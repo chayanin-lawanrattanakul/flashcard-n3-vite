@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flashcards N3</title>
-  <script type="module" crossorigin src="/flashcard-n3-vite/assets/index-B55bKFuw.js"></script>
-  <link rel="stylesheet" crossorigin href="/flashcard-n3-vite/assets/index-C7breDbH.css">
+  <script type="module" crossorigin src="/flashcard-n3-vite/assets/index-Dmh7H45D.js"></script>
+  <link rel="stylesheet" crossorigin href="/flashcard-n3-vite/assets/index-DCqhwlm9.css">
 </head>
 
 <body>
@@ -22,6 +22,20 @@
           <div><span>ทายแล้ว</span><b id="guessedCount">0</b></div>
         </div>
       </header>
+
+      <section class="auth-bar" id="authBar">
+        <div id="authOut">
+          <input id="authEmail" type="email" placeholder="อีเมลเพื่อ sync ความคืบหน้า" autocomplete="email" />
+          <button id="authLoginBtn" type="button">ส่งลิงก์ login</button>
+        </div>
+        <div id="authIn" class="hidden">
+          <span id="authUser"></span>
+          <span id="syncStatus"></span>
+          <button id="authLogoutBtn" type="button">ออกจากระบบ</button>
+        </div>
+        <div id="progressSummary" class="progress-summary"></div>
+        <div id="authMsg" class="auth-msg"></div>
+      </section>
 
       <nav class="top-tabs" aria-label="Practice mode">
         <button class="tab active" id="flashcardTabBtn" type="button">🃏 Flashcard</button>
@@ -133,6 +147,6 @@
       </details>
     </section>
   </main>
-
+
 </body>
 </html>

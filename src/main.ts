@@ -1,4 +1,17 @@
 import "./style.css";
+import {
+  getSession,
+  loadLocal,
+  onAuthChange,
+  pullRemote,
+  pushRemote,
+  saveLocal,
+  sendMagicLink,
+  signOut,
+  supabase,
+  type Progress,
+} from "./sync";
+import type { Session } from "@supabase/supabase-js";
 
 type VocabCard = {
   id: number;
@@ -101,6 +114,145 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
 }
 
+let progress: Progress = loadLocal();
+let session: Session | null = null;
+let dataReady = false;
+let pushTimer: number | undefined;
+
+const MODES: QuizMode[] = ["jp-to-meaning", "meaning-to-jp", "reading-to-jp"];
+
+function setSyncStatus(text: string) {
+  document.getElementById("syncStatus")!.textContent = text;
+}
+
+function snapshot() {
+  const guessed: Record<string, number[]> = {};
+  for (const m of MODES) {
+    guessed[`vocab:${m}`] = guessedVocabByMode[m].map((c) => c.id);
+    guessed[`grammar:${m}`] = guessedGrammarByMode[m].map((c) => c.id);
+  }
+  guessed.choice = guessedChoiceQuizCards.map((c) => c.id);
+  progress.guessed = guessed;
+}
+
+function persist() {
+  if (!dataReady) return;
+  snapshot();
+  progress.updatedAt = Date.now();
+  saveLocal(progress);
+  renderProgressSummary();
+
+  if (!session) return;
+  setSyncStatus("กำลังบันทึก...");
+  window.clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(async () => {
+    try {
+      await pushRemote(session!.user.id, progress);
+      setSyncStatus("✅ sync แล้ว");
+    } catch (e) {
+      console.error(e);
+      setSyncStatus("⚠️ sync ไม่สำเร็จ");
+    }
+  }, 800);
+}
+
+function applyProgress(p: Progress) {
+  progress = p;
+  for (const m of MODES) {
+    const v = new Set(p.guessed[`vocab:${m}`] ?? []);
+    guessedVocabByMode[m] = originalVocabDeck.filter((c) => v.has(c.id));
+    vocabDecks[m] = originalVocabDeck.filter((c) => !v.has(c.id));
+
+    const g = new Set(p.guessed[`grammar:${m}`] ?? []);
+    guessedGrammarByMode[m] = originalGrammarDeck.filter((c) => g.has(c.id));
+    grammarDecks[m] = originalGrammarDeck.filter((c) => !g.has(c.id));
+  }
+  const ch = new Set(p.guessed.choice ?? []);
+  guessedChoiceQuizCards = originalVocabDeck.filter((c) => ch.has(c.id));
+  choiceQuizDeck = originalVocabDeck.filter((c) => !ch.has(c.id));
+}
+
+function renderProgressSummary() {
+  const best = (prefix: string, total: number) => {
+    const max = Math.max(0, ...MODES.map((m) => (progress.guessed[`${prefix}:${m}`] ?? []).length));
+    return `${max}/${total}`;
+  };
+  const quizVals = Object.values(progress.quiz);
+  const c = quizVals.reduce((a, b) => a + b.c, 0);
+  const w = quizVals.reduce((a, b) => a + b.w, 0);
+  document.getElementById("progressSummary")!.textContent =
+    `📈 คำศัพท์ ${best("vocab", originalVocabDeck.length)} · ไวยากรณ์ ${best("grammar", originalGrammarDeck.length)}` +
+    (c + w > 0 ? ` · Quiz ถูก ${c} ผิด ${w}` : "");
+}
+
+async function syncFromRemote() {
+  if (!session || !dataReady) return;
+  setSyncStatus("กำลัง sync...");
+  try {
+    const remote = await pullRemote(session.user.id);
+    if (remote && remote.updatedAt > progress.updatedAt) {
+      applyProgress(remote);
+      saveLocal(progress);
+      refreshCurrentView();
+    } else {
+      await pushRemote(session.user.id, progress);
+    }
+    renderProgressSummary();
+    setSyncStatus("✅ sync แล้ว");
+  } catch (e) {
+    console.error(e);
+    setSyncStatus("⚠️ sync ไม่สำเร็จ");
+  }
+}
+
+function refreshCurrentView() {
+  if (isChoiceMode) {
+    updateStats();
+  } else {
+    pick();
+  }
+}
+
+function updateAuthUI() {
+  document.getElementById("authOut")!.classList.toggle("hidden", !!session || !supabase);
+  document.getElementById("authIn")!.classList.toggle("hidden", !session);
+  if (session) document.getElementById("authUser")!.textContent = session.user.email ?? "";
+}
+
+async function initAuth() {
+  const msg = document.getElementById("authMsg")!;
+  if (!supabase) {
+    document.getElementById("authOut")!.classList.add("hidden");
+    return;
+  }
+
+  document.getElementById("authLoginBtn")!.onclick = async () => {
+    const email = (document.getElementById("authEmail") as HTMLInputElement).value.trim();
+    if (!email) return;
+    msg.textContent = "กำลังส่งลิงก์...";
+    try {
+      await sendMagicLink(email);
+      msg.textContent = "📧 ส่งลิงก์ไปที่อีเมลแล้ว กดลิงก์ในอีเมลเพื่อ login";
+    } catch (e) {
+      msg.textContent = `ส่งไม่สำเร็จ: ${(e as Error).message}`;
+    }
+  };
+
+  document.getElementById("authLogoutBtn")!.onclick = async () => {
+    await signOut();
+  };
+
+  session = await getSession();
+  updateAuthUI();
+  onAuthChange((s) => {
+    session = s;
+    updateAuthUI();
+    msg.textContent = "";
+    if (s) void syncFromRemote();
+    else setSyncStatus("");
+  });
+}
+
 function isVocab(card: VocabCard | GrammarCard): card is VocabCard {
   return "kanji" in card;
 }
@@ -170,8 +322,8 @@ function startChoiceQuiz() {
   }
 
   practiceMode = selected;
-  choiceQuizDeck = [...originalVocabDeck];
-  guessedChoiceQuizCards = [];
+  const done = new Set(guessedChoiceQuizCards.map((c) => c.id));
+  choiceQuizDeck = originalVocabDeck.filter((c) => !done.has(c.id));
 
   updateStats();
   renderChoiceQuestion();
@@ -259,12 +411,16 @@ function renderChoiceQuestion() {
         }
       });
 
+      const stat = (progress.quiz[correct.id] ??= { c: 0, w: 0 });
       if (selectedId === correct.id) {
+        stat.c++;
         result.textContent = "ถูกต้อง 🎉";
       } else {
+        stat.w++;
         btn.classList.add("wrong");
         result.textContent = "ผิดครับ 😢";
       }
+      persist();
 
       quizAnswerBtn.classList.remove("hidden");
     };
@@ -463,7 +619,11 @@ async function load() {
       "reading-to-jp": [...originalGrammarDeck],
     };
 
+    applyProgress(progress);
+    dataReady = true;
+    renderProgressSummary();
     pick();
+    void syncFromRemote();
   } catch (e) {
     console.error("โหลดไฟล์ json ไม่ได้", e);
   }
@@ -577,6 +737,7 @@ function nextCard() {
       const card = current as VocabCard;
       guessedChoiceQuizCards.push(card);
       choiceQuizDeck = choiceQuizDeck.filter((c) => c.id !== card.id);
+      persist();
     }
 
     updateStats();
@@ -596,6 +757,7 @@ function nextCard() {
     grammarDecks[quizMode] = grammarDecks[quizMode].filter((c) => c.id !== card.id);
   }
 
+  persist();
   pick();
 }
 
@@ -612,6 +774,7 @@ function restart() {
   if (isChoiceMode) {
     choiceQuizDeck = [...originalVocabDeck];
     guessedChoiceQuizCards = [];
+    persist();
     updateStats();
     renderChoiceQuestion();
     return;
@@ -625,6 +788,7 @@ function restart() {
     guessedGrammarByMode[quizMode] = [];
   }
 
+  persist();
   answer.innerHTML = "";
   pick();
 }
@@ -823,4 +987,5 @@ backFlashcardBtn.onclick = () => {
   startChoiceQuiz();
 };
 
+void initAuth();
 load();

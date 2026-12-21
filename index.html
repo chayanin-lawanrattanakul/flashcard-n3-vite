@@ -21,6 +21,20 @@
         </div>
       </header>
 
+      <section class="auth-bar" id="authBar">
+        <div id="authOut">
+          <input id="authEmail" type="email" placeholder="อีเมลเพื่อ sync ความคืบหน้า" autocomplete="email" />
+          <button id="authLoginBtn" type="button">ส่งลิงก์ login</button>
+        </div>
+        <div id="authIn" class="hidden">
+          <span id="authUser"></span>
+          <span id="syncStatus"></span>
+          <button id="authLogoutBtn" type="button">ออกจากระบบ</button>
+        </div>
+        <div id="progressSummary" class="progress-summary"></div>
+        <div id="authMsg" class="auth-msg"></div>
+      </section>
+
       <nav class="top-tabs" aria-label="Practice mode">
         <button class="tab active" id="flashcardTabBtn" type="button">🃏 Flashcard</button>
         <button class="tab" id="quizTabBtn" type="button">📝 Quiz</button>

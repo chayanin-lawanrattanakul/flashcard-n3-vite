@@ -727,3 +727,11 @@ button {
     font-size: 16px;
   }
 }
+
+/* auth / sync */
+.auth-bar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 14px; }
+.auth-bar #authOut, .auth-bar #authIn { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.auth-bar input { flex: 1; min-width: 160px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; }
+.auth-bar button { padding: 8px 12px; border: 0; border-radius: 8px; cursor: pointer; }
+.auth-bar .hidden { display: none; }
+.auth-msg, .progress-summary { opacity: 0.8; }

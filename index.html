@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flashcards N3</title>
-  <script type="module" crossorigin src="/flashcard-n3-vite/assets/index-Dmh7H45D.js"></script>
-  <link rel="stylesheet" crossorigin href="/flashcard-n3-vite/assets/index-DCqhwlm9.css">
+  <script type="module" crossorigin src="/flashcard-n3-vite/assets/index-B1P0Nf5V.js"></script>
+  <link rel="stylesheet" crossorigin href="/flashcard-n3-vite/assets/index-BTCPR0KE.css">
 </head>
 
 <body>
@@ -74,6 +74,26 @@
               <label>
                 <input type="radio" name="category" value="grammar" />
                 <span>ไวยากรณ์</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <p class="setting-title">ช่วงลำดับที่ต้องการฝึก</p>
+            <div class="range-row">
+              <input id="rangeFrom" type="number" min="1" inputmode="numeric" aria-label="ตั้งแต่ลำดับ" />
+              <span>ถึง</span>
+              <input id="rangeTo" type="number" min="1" inputmode="numeric" aria-label="ถึงลำดับ" />
+              <span id="rangeTotal" class="range-total"></span>
+            </div>
+            <div class="segmented category-box">
+              <label>
+                <input type="radio" name="order" value="random" checked />
+                <span>สุ่มในช่วง</span>
+              </label>
+              <label>
+                <input type="radio" name="order" value="sequential" />
+                <span>เรียงตามลำดับ</span>
               </label>
             </div>
           </div>

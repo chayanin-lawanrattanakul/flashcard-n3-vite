@@ -206,6 +206,7 @@ async function syncFromRemote() {
 }
 
 function refreshCurrentView() {
+  syncRangeInputs();
   if (isChoiceMode) {
     updateStats();
   } else {
@@ -279,8 +280,68 @@ function setUIMode(mode: "flashcard" | "quiz") {
   updateStats();
 }
 
+const cardPos = new Map<VocabCard | GrammarCard, number>();
+
+function buildPositions() {
+  cardPos.clear();
+  originalVocabDeck.forEach((c, i) => cardPos.set(c, i + 1));
+  originalGrammarDeck.forEach((c, i) => cardPos.set(c, i + 1));
+}
+
+function getRange(cat: Category): [number, number] {
+  const total = cat === "vocab" ? originalVocabDeck.length : originalGrammarDeck.length;
+  const r = progress.range?.[cat];
+  const start = Math.min(Math.max(1, r?.[0] ?? 1), total);
+  const end = Math.max(start, Math.min(total, r?.[1] ?? total));
+  return [start, end];
+}
+
+function inRange<T extends VocabCard | GrammarCard>(cards: T[], cat: Category): T[] {
+  const [start, end] = getRange(cat);
+  return cards.filter((c) => {
+    const pos = cardPos.get(c) ?? 0;
+    return pos >= start && pos <= end;
+  });
+}
+
 function getDeck() {
-  return category === "vocab" ? vocabDecks[quizMode] : grammarDecks[quizMode];
+  return category === "vocab"
+    ? inRange(vocabDecks[quizMode], "vocab")
+    : inRange(grammarDecks[quizMode], "grammar");
+}
+
+function syncRangeInputs() {
+  const [start, end] = getRange(category);
+  const total = category === "vocab" ? originalVocabDeck.length : originalGrammarDeck.length;
+  const from = document.getElementById("rangeFrom") as HTMLInputElement;
+  const to = document.getElementById("rangeTo") as HTMLInputElement;
+  from.max = to.max = String(total);
+  from.value = String(start);
+  to.value = String(end);
+  document.getElementById("rangeTotal")!.textContent = `(ทั้งหมด ${total})`;
+  const order = progress.sequential ? "sequential" : "random";
+  document.querySelectorAll<HTMLInputElement>('input[name="order"]').forEach((r) => {
+    r.checked = r.value === order;
+  });
+}
+
+function onRangeChange() {
+  const total = category === "vocab" ? originalVocabDeck.length : originalGrammarDeck.length;
+  let start = Number((document.getElementById("rangeFrom") as HTMLInputElement).value) || 1;
+  let end = Number((document.getElementById("rangeTo") as HTMLInputElement).value) || total;
+  start = Math.min(Math.max(1, start), total);
+  end = Math.min(Math.max(1, end), total);
+  if (start > end) [start, end] = [end, start];
+  progress.range = { ...progress.range, [category]: [start, end] };
+  persist();
+  syncRangeInputs();
+  answer.innerHTML = "";
+  if (isChoiceMode) startChoiceQuiz();
+  else pick();
+}
+
+function pickFrom<T>(deck: T[]): T {
+  return progress.sequential ? deck[0] : deck[Math.floor(Math.random() * deck.length)];
 }
 
 function getGuessedCards() {
@@ -331,10 +392,11 @@ function startChoiceQuiz() {
 
 function renderChoiceQuestion() {
   const deck = choiceQuizDeck;
+  const pool = inRange(deck, "vocab");
   quizAnswerBtn.classList.add("hidden");
   quizNextBtn.classList.add("hidden");
 
-  if (deck.length < 4) {
+  if (deck.length < 4 || pool.length === 0) {
     current = null;
     question.className = "card";
     question.textContent = "🎉 ทำแบบฝึกหัดครบแล้ว!";
@@ -348,7 +410,7 @@ function renderChoiceQuestion() {
   const realMode =
     practiceMode === "mixed" ? getRandomPracticeMode() : practiceMode;
 
-  const correct = deck[Math.floor(Math.random() * deck.length)];
+  const correct = pickFrom(pool);
   current = correct;
 
   flashcard.classList.remove("is-flipped");
@@ -555,7 +617,7 @@ function pick() {
     return;
   }
 
-  current = deck[Math.floor(Math.random() * deck.length)];
+  current = pickFrom<VocabCard | GrammarCard>(deck);
   answer.innerHTML = "";
 
   if (category === "grammar") {
@@ -619,8 +681,10 @@ async function load() {
       "reading-to-jp": [...originalGrammarDeck],
     };
 
+    buildPositions();
     applyProgress(progress);
     dataReady = true;
+    syncRangeInputs();
     renderProgressSummary();
     pick();
     void syncFromRemote();
@@ -765,6 +829,15 @@ function skipCard() {
   if (isChoiceMode) {
     renderChoiceQuestion();
     return;
+  }
+
+  if (progress.sequential && current) {
+    const card = current;
+    if (category === "vocab") {
+      vocabDecks[quizMode] = [...vocabDecks[quizMode].filter((c) => c !== card), card as VocabCard];
+    } else {
+      grammarDecks[quizMode] = [...grammarDecks[quizMode].filter((c) => c !== card), card as GrammarCard];
+    }
   }
 
   pick();
@@ -944,8 +1017,22 @@ document.querySelectorAll<HTMLInputElement>('input[name="mode"]').forEach((radio
 document.querySelectorAll<HTMLInputElement>('input[name="category"]').forEach((radio) => {
   radio.addEventListener("change", () => {
     category = radio.value as Category;
+    syncRangeInputs();
     answer.innerHTML = "";
     pick();
+  });
+});
+
+(document.getElementById("rangeFrom") as HTMLInputElement).onchange = onRangeChange;
+(document.getElementById("rangeTo") as HTMLInputElement).onchange = onRangeChange;
+
+document.querySelectorAll<HTMLInputElement>('input[name="order"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    progress.sequential = radio.value === "sequential";
+    persist();
+    answer.innerHTML = "";
+    if (isChoiceMode) renderChoiceQuestion();
+    else pick();
   });
 });
 

@@ -77,6 +77,26 @@
           </div>
 
           <div class="setting-group">
+            <p class="setting-title">ช่วงลำดับที่ต้องการฝึก</p>
+            <div class="range-row">
+              <input id="rangeFrom" type="number" min="1" inputmode="numeric" aria-label="ตั้งแต่ลำดับ" />
+              <span>ถึง</span>
+              <input id="rangeTo" type="number" min="1" inputmode="numeric" aria-label="ถึงลำดับ" />
+              <span id="rangeTotal" class="range-total"></span>
+            </div>
+            <div class="segmented category-box">
+              <label>
+                <input type="radio" name="order" value="random" checked />
+                <span>สุ่มในช่วง</span>
+              </label>
+              <label>
+                <input type="radio" name="order" value="sequential" />
+                <span>เรียงตามลำดับ</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="setting-group">
             <p class="setting-title">รูปแบบคำถาม</p>
             <div class="segmented mode-box stacked">
               <label>

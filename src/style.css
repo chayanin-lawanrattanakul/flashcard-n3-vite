@@ -735,3 +735,8 @@ button {
 .auth-bar button { padding: 8px 12px; border: 0; border-radius: 8px; cursor: pointer; }
 .auth-bar .hidden { display: none; }
 .auth-msg, .progress-summary { opacity: 0.8; }
+
+/* range selector */
+.range-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.range-row input { width: 80px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; }
+.range-total { opacity: 0.7; font-size: 13px; }

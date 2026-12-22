@@ -5,6 +5,10 @@ export type Progress = {
   guessed: Record<string, number[]>;
   // สถิติ quiz ช้อยส์ต่อคำศัพท์ id
   quiz: Record<string, { c: number; w: number }>;
+  // ช่วงลำดับที่เลือกฝึก (ตำแหน่งเริ่ม-จบ เริ่มนับที่ 1) แยกตามหมวด
+  range?: Record<string, [number, number]>;
+  // true = ไล่ตามลำดับ, false/undefined = สุ่ม
+  sequential?: boolean;
   updatedAt: number;
 };
 
